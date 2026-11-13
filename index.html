@@ -1357,7 +1357,9 @@ document.getElementById('btnOpenGuardLog').addEventListener('click', () => go('g
    ====================================================================== */
 const GUARD_LOG_CONCEPTS = {
   presencia: 'Guardia de presencia',
-  tardes: 'Tardes',
+  tarde_simple: 'Tarde simple',
+  tarde_compleja: 'Tarde compleja',
+  deslizada: 'Deslizada',
   transplant_uni: 'Trasplante de pulmón (unipulmonar)',
   transplant_bi: 'Trasplante de pulmón (bipulmonar)',
   transplant_cardiaco_infantil: 'Trasplante cardíaco infantil',
@@ -1438,7 +1440,9 @@ async function renderGuardLogScreen(year){
     const bi = monthEntries.filter(en => en.concept === 'transplant_bi').length;
     const cardiacoInfantil = monthEntries.filter(en => en.concept === 'transplant_cardiaco_infantil').length;
     const presencia = monthEntries.filter(en => en.concept === 'presencia').length;
-    const tardes = monthEntries.filter(en => en.concept === 'tardes').length;
+    const tardeSimple = monthEntries.filter(en => en.concept === 'tarde_simple').length;
+    const tardeCompleja = monthEntries.filter(en => en.concept === 'tarde_compleja').length;
+    const deslizada = monthEntries.filter(en => en.concept === 'deslizada').length;
     const libranza = monthEntries.filter(en => en.concept === 'libranza_generada').length;
     const horasGeneradas = monthEntries.filter(en => en.concept === 'horas_materno').reduce((sum, en) => sum + (en.hours || 0) * 2, 0);
     html += `
@@ -1448,7 +1452,7 @@ async function renderGuardLogScreen(year){
           <div class="field-row-view">
             <span class="field-row-label">${formatDateRange(en.dateStr)}</span>
             <span class="field-row-value">
-              ${escapeHtml(GUARD_LOG_CONCEPTS[en.concept] || en.concept)}${en.concept === 'horas_materno' ? ` (${en.hours}h → ${en.hours * 2}h)` : ''}${en.photos && en.photos.length ? ` · 📷 ${en.photos.length}` : ''}
+              ${escapeHtml(GUARD_LOG_CONCEPTS[en.concept] || (en.concept === 'tardes' ? 'Tardes (antiguo)' : en.concept))}${en.concept === 'horas_materno' ? ` (${en.hours}h → ${en.hours * 2}h)` : ''}${en.photos && en.photos.length ? ` · 📷 ${en.photos.length}` : ''}
               <button class="icon-btn" data-action="edit-log-entry" data-id="${en.id}" style="padding:2px 4px;">✏️</button>
               <button class="icon-btn" data-action="delete-log-entry" data-id="${en.id}" style="color:var(--state-error); padding:2px 4px;">✕</button>
             </span>
@@ -1460,7 +1464,9 @@ async function renderGuardLogScreen(year){
         <div class="field-row-view"><span class="field-row-label">Bipulmonar</span><span class="field-row-value">${bi}</span></div>
         <div class="field-row-view"><span class="field-row-label">Cardíaco infantil</span><span class="field-row-value">${cardiacoInfantil}</span></div>
         <div class="field-row-view"><span class="field-row-label">Guardias de presencia</span><span class="field-row-value">${presencia}</span></div>
-        <div class="field-row-view"><span class="field-row-label">Tardes</span><span class="field-row-value">${tardes}</span></div>
+        <div class="field-row-view"><span class="field-row-label">Tardes simples</span><span class="field-row-value">${tardeSimple}</span></div>
+        <div class="field-row-view"><span class="field-row-label">Tardes complejas</span><span class="field-row-value">${tardeCompleja}</span></div>
+        <div class="field-row-view"><span class="field-row-label">Deslizadas</span><span class="field-row-value">${deslizada}</span></div>
         <div class="field-row-view"><span class="field-row-label">Días de libranza generados</span><span class="field-row-value">${libranza}</span></div>
         <div class="field-row-view" style="border-bottom:none;"><span class="field-row-label">Horas generadas</span><span class="field-row-value" style="color:var(--accent-teal); font-weight:700;">${horasGeneradas}</span></div>
       </div>

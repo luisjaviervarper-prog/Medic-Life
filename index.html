@@ -204,6 +204,13 @@
   .month-photo-viewer{display:none; position:fixed; inset:0; z-index:50; background:rgba(0,0,0,0.92); align-items:center; justify-content:center; padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom); cursor:zoom-out;}
   .month-photo-viewer.open{display:flex;}
   .month-photo-viewer img{max-width:100%; max-height:100%; object-fit:contain;}
+  .log-photo-btn{padding:2px 6px; font-size:inherit; color:var(--accent-teal); border:1px solid rgba(31,182,166,0.4); border-radius:6px; cursor:pointer;}
+  .log-photo-viewer{cursor:default;}
+  .lpv-btn{position:absolute; background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:50%; width:44px; height:44px; font-size:24px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer;}
+  .lpv-close{top:calc(env(safe-area-inset-top) + 12px); right:12px; font-size:18px;}
+  .lpv-prev{left:10px; top:50%; transform:translateY(-50%);}
+  .lpv-next{right:10px; top:50%; transform:translateY(-50%);}
+  .lpv-counter{position:absolute; bottom:calc(env(safe-area-inset-bottom) + 14px); left:0; right:0; text-align:center; color:#fff; font-size:14px;}
   .months-grid{display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:10px;}
   .month-tile{
     background:var(--bg-ash); border:1px solid rgba(31,182,166,0.3);
@@ -472,6 +479,14 @@
   </section>
 
   <div class="month-photo-viewer" id="monthPhotoViewer"><img id="monthPhotoViewerImg" alt="Foto del mes"></div>
+
+  <div class="month-photo-viewer log-photo-viewer" id="logPhotoViewer">
+    <img id="logPhotoViewerImg" alt="Foto del registro">
+    <button class="lpv-btn lpv-close" id="logPhotoViewerClose" aria-label="Cerrar">✕</button>
+    <button class="lpv-btn lpv-prev" id="logPhotoViewerPrev" aria-label="Anterior">‹</button>
+    <button class="lpv-btn lpv-next" id="logPhotoViewerNext" aria-label="Siguiente">›</button>
+    <div class="lpv-counter" id="logPhotoViewerCounter"></div>
+  </div>
 
   <!-- ===================== GUARDIAS: REGISTRO (día por línea) ===================== -->
   <section id="screen-guard-log" class="screen">
@@ -1363,6 +1378,8 @@ const GUARD_LOG_CONCEPTS = {
   transplant_uni: 'Trasplante de pulmón (unipulmonar)',
   transplant_bi: 'Trasplante de pulmón (bipulmonar)',
   transplant_cardiaco_infantil: 'Trasplante cardíaco infantil',
+  extraccion_normal: 'Extracción normal',
+  extraccion_asistolia: 'Extracción en asistolia',
   horas_materno: 'Horas extra materno',
   libranza_generada: 'Día generado de libranza'
 };
@@ -1388,7 +1405,7 @@ function fileToDataUrl(file){
 function renderLogPhotoPreview(){
   document.getElementById('logPhotoPreview').innerHTML = logPhotos.map((src, idx) => `
     <div style="position:relative;">
-      <img src="${src}" style="width:56px; height:56px; object-fit:cover; border-radius:6px; border:1px solid rgba(31,182,166,0.3); display:block;">
+      <img src="${src}" data-action="view-log-photo" data-idx="${idx}" style="cursor:zoom-in; width:56px; height:56px; object-fit:cover; border-radius:6px; border:1px solid rgba(31,182,166,0.3); display:block;">
       <button data-action="remove-log-photo" data-idx="${idx}" class="icon-btn" style="position:absolute; top:-8px; right:-8px; background:var(--bg-obsidian); border-radius:50%; color:var(--state-error); font-size:11px; padding:2px 5px; line-height:1;">✕</button>
     </div>
   `).join('');
@@ -1439,6 +1456,8 @@ async function renderGuardLogScreen(year){
     const uni = monthEntries.filter(en => en.concept === 'transplant_uni').length;
     const bi = monthEntries.filter(en => en.concept === 'transplant_bi').length;
     const cardiacoInfantil = monthEntries.filter(en => en.concept === 'transplant_cardiaco_infantil').length;
+    const extraccionNormal = monthEntries.filter(en => en.concept === 'extraccion_normal').length;
+    const extraccionAsistolia = monthEntries.filter(en => en.concept === 'extraccion_asistolia').length;
     const presencia = monthEntries.filter(en => en.concept === 'presencia').length;
     const tardeSimple = monthEntries.filter(en => en.concept === 'tarde_simple').length;
     const tardeCompleja = monthEntries.filter(en => en.concept === 'tarde_compleja').length;
@@ -1452,7 +1471,7 @@ async function renderGuardLogScreen(year){
           <div class="field-row-view">
             <span class="field-row-label">${formatDateRange(en.dateStr)}</span>
             <span class="field-row-value">
-              ${escapeHtml(GUARD_LOG_CONCEPTS[en.concept] || (en.concept === 'tardes' ? 'Tardes (antiguo)' : en.concept))}${en.concept === 'horas_materno' ? ` (${en.hours}h → ${en.hours * 2}h)` : ''}${en.photos && en.photos.length ? ` · 📷 ${en.photos.length}` : ''}
+              ${escapeHtml(GUARD_LOG_CONCEPTS[en.concept] || (en.concept === 'tardes' ? 'Tardes (antiguo)' : en.concept))}${en.concept === 'horas_materno' ? ` (${en.hours}h → ${en.hours * 2}h)` : ''}${en.photos && en.photos.length ? ` · <button class="icon-btn log-photo-btn" data-action="view-log-photos" data-id="${en.id}" title="Ver fotos">📷 ${en.photos.length}</button>` : ''}
               <button class="icon-btn" data-action="edit-log-entry" data-id="${en.id}" style="padding:2px 4px;">✏️</button>
               <button class="icon-btn" data-action="delete-log-entry" data-id="${en.id}" style="color:var(--state-error); padding:2px 4px;">✕</button>
             </span>
@@ -1463,6 +1482,8 @@ async function renderGuardLogScreen(year){
         <div class="field-row-view"><span class="field-row-label">Unipulmonar</span><span class="field-row-value">${uni}</span></div>
         <div class="field-row-view"><span class="field-row-label">Bipulmonar</span><span class="field-row-value">${bi}</span></div>
         <div class="field-row-view"><span class="field-row-label">Cardíaco infantil</span><span class="field-row-value">${cardiacoInfantil}</span></div>
+        <div class="field-row-view"><span class="field-row-label">Extracción normal</span><span class="field-row-value">${extraccionNormal}</span></div>
+        <div class="field-row-view"><span class="field-row-label">Extracción en asistolia</span><span class="field-row-value">${extraccionAsistolia}</span></div>
         <div class="field-row-view"><span class="field-row-label">Guardias de presencia</span><span class="field-row-value">${presencia}</span></div>
         <div class="field-row-view"><span class="field-row-label">Tardes simples</span><span class="field-row-value">${tardeSimple}</span></div>
         <div class="field-row-view"><span class="field-row-label">Tardes complejas</span><span class="field-row-value">${tardeCompleja}</span></div>
@@ -1500,7 +1521,9 @@ document.getElementById('logPhotoInput').addEventListener('change', async (e) =>
 });
 document.getElementById('logPhotoPreview').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action="remove-log-photo"]');
-  if (btn) { logPhotos.splice(parseInt(btn.dataset.idx), 1); renderLogPhotoPreview(); }
+  if (btn) { logPhotos.splice(parseInt(btn.dataset.idx), 1); renderLogPhotoPreview(); return; }
+  const thumb = e.target.closest('[data-action="view-log-photo"]');
+  if (thumb) openLogPhotoViewer(logPhotos, parseInt(thumb.dataset.idx));
 });
 document.getElementById('btnCancelLogEdit').addEventListener('click', resetLogForm);
 document.getElementById('btnAddLogEntry').addEventListener('click', async () => {
@@ -1537,9 +1560,58 @@ document.getElementById('guardLogMonths').addEventListener('click', async (e) =>
     }
     return;
   }
+  const photoBtn = e.target.closest('[data-action="view-log-photos"]');
+  if (photoBtn) {
+    const entry = await dbGet('guardLogEntries', photoBtn.dataset.id);
+    if (entry && entry.photos && entry.photos.length) openLogPhotoViewer(entry.photos, 0);
+    return;
+  }
   const editBtn = e.target.closest('[data-action="edit-log-entry"]');
   if (editBtn) await startEditLogEntry(editBtn.dataset.id);
 });
+/* Visor de fotos del registro (toca la cámara o una miniatura) */
+let logViewerPhotos = [], logViewerIdx = 0;
+function showLogViewerPhoto(){
+  document.getElementById('logPhotoViewerImg').src = logViewerPhotos[logViewerIdx];
+  const multi = logViewerPhotos.length > 1;
+  document.getElementById('logPhotoViewerPrev').style.display = multi ? 'flex' : 'none';
+  document.getElementById('logPhotoViewerNext').style.display = multi ? 'flex' : 'none';
+  document.getElementById('logPhotoViewerCounter').textContent = multi ? `${logViewerIdx + 1} / ${logViewerPhotos.length}` : '';
+}
+function openLogPhotoViewer(photos, idx){
+  logViewerPhotos = photos.slice();
+  logViewerIdx = Math.max(0, Math.min(idx || 0, logViewerPhotos.length - 1));
+  showLogViewerPhoto();
+  document.getElementById('logPhotoViewer').classList.add('open');
+}
+function closeLogPhotoViewer(){ document.getElementById('logPhotoViewer').classList.remove('open'); }
+function stepLogViewer(d){
+  if (logViewerPhotos.length < 2) return;
+  logViewerIdx = (logViewerIdx + d + logViewerPhotos.length) % logViewerPhotos.length;
+  showLogViewerPhoto();
+}
+document.getElementById('logPhotoViewer').addEventListener('click', (e) => {
+  if (e.target.closest('#logPhotoViewerPrev')) { stepLogViewer(-1); return; }
+  if (e.target.closest('#logPhotoViewerNext')) { stepLogViewer(1); return; }
+  if (e.target.closest('#logPhotoViewerClose') || e.target.id === 'logPhotoViewer') closeLogPhotoViewer();
+});
+(function(){
+  let x0 = null;
+  const v = document.getElementById('logPhotoViewer');
+  v.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  v.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) stepLogViewer(dx < 0 ? 1 : -1);
+  });
+})();
+document.addEventListener('keydown', (e) => {
+  if (!document.getElementById('logPhotoViewer').classList.contains('open')) return;
+  if (e.key === 'Escape') closeLogPhotoViewer();
+  else if (e.key === 'ArrowLeft') stepLogViewer(-1);
+  else if (e.key === 'ArrowRight') stepLogViewer(1);
+});
+
 renderLogConceptOptions();
 updateLogHoursVisibility();
 

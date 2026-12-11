@@ -258,13 +258,14 @@
       <h1 class="app-title" style="font-size:30px;">Medic Life</h1>
 
       <div id="lockSetup" style="width:100%; max-width:320px; display:none;">
-        <p class="help-text">Crea un PIN para proteger tus vacaciones y guardias. Se pedirá cada vez que abras la app.</p>
+        <p class="help-text">Crea un PIN para proteger tus vacaciones y guardias. Se pedirá cada vez que abras la app. Si lo prefieres, puedes entrar siempre directamente, sin PIN ni huella.</p>
         <label class="field-label">Nuevo PIN (4-6 dígitos)</label>
         <input type="password" id="pinSetupInput" inputmode="numeric" maxlength="6" placeholder="••••">
         <label class="field-label">Confirmar PIN</label>
         <input type="password" id="pinSetupConfirm" inputmode="numeric" maxlength="6" placeholder="••••">
         <div class="help-text" id="pinSetupError" style="color:var(--state-error);"></div>
         <button class="btn-ember" id="btnSavePin">Guardar PIN</button>
+        <button class="btn-outline" id="btnNoLock">🚪 Entrar sin PIN ni huella</button>
       </div>
 
       <div id="lockUnlock" style="width:100%; max-width:320px; display:none;">
@@ -303,7 +304,7 @@
         <button class="btn-ember" id="btnGuards">🩺 Guardias</button>
         <button class="btn-ember" id="btnLibranzas">🗓️ Libranzas</button>
         <button class="btn-outline" id="btnLockNow">🔒 Bloquear ahora</button>
-        <button class="btn-outline" id="btnResetPin">🔑 Cambiar PIN / huella</button>
+        <button class="btn-outline" id="btnResetPin">🔑 Cambiar PIN / huella / sin bloqueo</button>
       </div>
       <div class="section-title" style="margin-top:18px;">Copia de seguridad completa</div>
       <p class="help-text" style="margin-bottom:10px;">
@@ -1740,6 +1741,8 @@ document.getElementById('btnLibranzas').addEventListener('click', () => go('libr
 const PIN_SALT_KEY = 'mediclife_pin_salt';
 const PIN_HASH_KEY = 'mediclife_pin_hash';
 const WEBAUTHN_CRED_KEY = 'mediclife_webauthn_cred_id';
+const NO_LOCK_KEY = 'mediclife_no_lock';
+function isNoLockMode(){ return localStorage.getItem(NO_LOCK_KEY) === '1'; }
 
 function randomBytes(len){
   const arr = new Uint8Array(len);
@@ -1833,6 +1836,10 @@ function showLockSubview(name){
 async function bootLockScreen(){
   document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
   document.getElementById('screen-lock').classList.add('active');
+  if (isNoLockMode()) {
+    await unlockAppUI();
+    return;
+  }
   if (!hasPinConfigured()) {
     showLockSubview('setup');
     return;
@@ -1843,7 +1850,15 @@ async function bootLockScreen(){
   const showBiometricBtn = hasBiometricConfigured() && await isPlatformAuthenticatorAvailable();
   document.getElementById('btnBiometricUnlock').style.display = showBiometricBtn ? 'block' : 'none';
 }
+function updateLockButtons(){
+  const noLock = isNoLockMode();
+  document.getElementById('btnLockNow').style.display = noLock ? 'none' : 'block';
+  document.getElementById('btnResetPin').textContent = noLock
+    ? '🔑 Activar PIN / huella'
+    : '🔑 Cambiar PIN / huella / sin bloqueo';
+}
 async function unlockAppUI(){
+  updateLockButtons();
   document.getElementById('screen-lock').classList.remove('active');
   history.replaceState({ view: 'welcome' }, '', '#welcome');
   showScreen('welcome');
@@ -1859,6 +1874,7 @@ document.getElementById('btnSavePin').addEventListener('click', async () => {
   if (pin.length < 4) { errorEl.textContent = 'El PIN debe tener al menos 4 dígitos.'; return; }
   if (pin !== confirmPin) { errorEl.textContent = 'Los dos PIN no coinciden.'; return; }
   errorEl.textContent = '';
+  localStorage.removeItem(NO_LOCK_KEY);
   await savePin(pin);
   if (await isPlatformAuthenticatorAvailable()) showLockSubview('offer');
   else await unlockAppUI();
@@ -1866,6 +1882,14 @@ document.getElementById('btnSavePin').addEventListener('click', async () => {
 document.getElementById('btnEnableBiometric').addEventListener('click', async () => {
   try { await registerBiometric(); }
   catch (e) { alert('No se pudo activar la huella/rostro en este dispositivo. Puedes seguir usando el PIN.'); }
+  await unlockAppUI();
+});
+document.getElementById('btnNoLock').addEventListener('click', async () => {
+  localStorage.removeItem(PIN_SALT_KEY);
+  localStorage.removeItem(PIN_HASH_KEY);
+  localStorage.removeItem(WEBAUTHN_CRED_KEY);
+  localStorage.setItem(NO_LOCK_KEY, '1');
+  document.getElementById('pinSetupError').textContent = '';
   await unlockAppUI();
 });
 document.getElementById('btnSkipBiometric').addEventListener('click', async () => { await unlockAppUI(); });
@@ -1882,7 +1906,14 @@ document.getElementById('btnBiometricUnlock').addEventListener('click', async ()
 });
 document.getElementById('btnLockNow').addEventListener('click', lockNow);
 document.getElementById('btnResetPin').addEventListener('click', () => {
-  if (confirm('¿Restablecer el PIN y la huella/rostro? Tendrás que configurarlos de nuevo (tus vacaciones y guardias no se borran).')) {
+  if (isNoLockMode()) {
+    localStorage.removeItem(NO_LOCK_KEY);
+    document.getElementById('pinSetupInput').value = '';
+    document.getElementById('pinSetupConfirm').value = '';
+    bootLockScreen();
+    return;
+  }
+  if (confirm('¿Restablecer el PIN y la huella/rostro? Podrás crear uno nuevo o elegir entrar sin bloqueo (tus vacaciones y guardias no se borran).')) {
     localStorage.removeItem(PIN_SALT_KEY);
     localStorage.removeItem(PIN_HASH_KEY);
     localStorage.removeItem(WEBAUTHN_CRED_KEY);
